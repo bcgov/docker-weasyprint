@@ -1,0 +1,73 @@
+name: Test and scan container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-test.txt
+
+      - name: Build container
+        run: docker build -t weasyprint-test .
+
+      - name: Run unit tests in the container
+        run: |
+          docker run --rm --volume "$PWD:/tests:ro" --workdir /tests \
+            --entrypoint python weasyprint-test -m unittest -v test_allowlist
+
+      - name: Run HTTP integration tests
+        run: |
+          docker run -d --name weasyprint-test -p 127.0.0.1:5001:5001 weasyprint-test
+          trap 'docker logs weasyprint-test; docker rm -f weasyprint-test' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-all-errors \
+            --retry-delay 2 --max-time 5 http://127.0.0.1:5001/health
+          python -m unittest -v test
+
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build container
+        run: docker build --pull -t weasyprint-scan .
+
+      - name: Scan container vulnerabilities
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: weasyprint-scan
+          scanners: vuln
+          version: v0.77.0
+          format: sarif
+          output: trivy-results.sarif
+          exit-code: '0'
+
+      - name: Upload results to GitHub code scanning
+        uses: github/codeql-action/upload-sarif@1ae25a2e63a270ed588caaa7e9f2d4e9e29179c2 # v4
+        with:
+          sarif_file: trivy-results.sarif
+          category: container-trivy
