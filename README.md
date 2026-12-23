@@ -49,6 +49,18 @@ This example will use the file `test.html` and return a response with `Content-T
 
 In addition `/health` is a health check endpoint and a `GET` returns 'ok'.
 
+## Automated tests and vulnerability scans
+
+GitHub Actions runs the unit tests in the built container and exercises the HTTP
+endpoints, including the `test.html` example. The example test checks the
+response headers, PDF structure, and rendered multilingual text.
+
+On pushes and pull requests to `main`, and weekly, Trivy scans a freshly built
+container and uploads its SARIF report to GitHub code scanning. Findings are
+reported in the Security tab rather than failing the workflow. Code scanning
+must be enabled for the repository; private repositories require the appropriate
+GitHub security entitlement.
+
 ## Resource allow list
 
 By default, the service permits embedded `data:` resources only. External

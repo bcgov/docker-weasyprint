@@ -4,6 +4,7 @@ import json
 import io
 import subprocess
 import unittest
+from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 from pypdf import PdfReader
@@ -48,6 +49,33 @@ class TestPdf(unittest.TestCase):
 
     def test_body(self):
         self.assertEqual(self.response.read()[:4], b'%PDF')
+
+
+class TestDocumentedExample(unittest.TestCase):
+    def test_test_html_renders_expected_pdf(self):
+        html = Path(__file__).with_name('test.html').read_bytes()
+        request = Request(
+            'http://127.0.0.1:5001/pdf?filename=result.pdf',
+            data=html, method='POST')
+        with urlopen(request) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers['Content-Type'], 'application/pdf')
+            self.assertEqual(
+                response.headers['Content-Disposition'], 'inline;filename=result.pdf')
+            pdf = response.read()
+
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        pages = PdfReader(io.BytesIO(pdf)).pages
+        self.assertEqual(len(pages), 1)
+        text = pages[0].extract_text()
+        for expected in (
+                'Hello World', 'Hello W\u00eareld!',
+                '\u0417\u0434\u0440\u0430\u0432\u0435\u0439 \u0441\u0432\u044f\u0442!',
+                '\u10d2\u10d0\u10db\u10d0\u10e0\u10ef\u10dd\u10d1\u10d0 '
+                '\u10db\u10e1\u10dd\u10e4\u10da\u10d8\u10dd!',
+                'P\u00ebrshendetje Bot\u00eb!'):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, text)
 
 
 class TestMultiple(unittest.TestCase):
