@@ -42,7 +42,6 @@ ADD app.py /app/app.py
 ADD requirements.txt /app/requirements.txt
 WORKDIR /app
 
-RUN python3 -m pip install -U setuptools
 RUN python3 -m pip install -r requirements.txt
 
 EXPOSE 5001
