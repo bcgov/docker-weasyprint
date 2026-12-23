@@ -42,7 +42,8 @@ ADD app.py /app/app.py
 ADD requirements.txt /app/requirements.txt
 WORKDIR /app
 
-RUN python3 -m pip install -r requirements.txt
+RUN python3 -m pip install -r requirements.txt && \
+    python3 -m pip uninstall -y pip
 
 EXPOSE 5001
 

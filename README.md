@@ -33,6 +33,9 @@ Build the docker image
 docker build --no-cache -f Dockerfile -t ghcr.io/bcgov/weasyprint .
 ```
 
+The finished image does not include pip; Python dependencies are installed
+during the build.
+
 Run the docker image, exposing port 5001
 
 ```

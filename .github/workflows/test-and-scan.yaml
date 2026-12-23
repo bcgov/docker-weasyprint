@@ -30,6 +30,11 @@ jobs:
       - name: Build container
         run: docker build -t weasyprint-test .
 
+      - name: Verify pip is absent from the runtime image
+        run: |
+          docker run --rm --entrypoint python weasyprint-test -c \
+            'import importlib.util; assert importlib.util.find_spec("pip") is None, "pip is installed"'
+
       - name: Run unit tests in the container
         run: |
           docker run --rm --volume "$PWD:/tests:ro" --workdir /tests \
